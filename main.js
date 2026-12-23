@@ -39,6 +39,109 @@
     themeToggle.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', true));
   }
 
+  const abisisCarousel = document.querySelector('[data-abisis-carousel]');
+  if (abisisCarousel) {
+    const carouselSlides = [...abisisCarousel.querySelectorAll('[data-carousel-slide]')];
+    const carouselDots = [...abisisCarousel.querySelectorAll('[data-carousel-to]')];
+    const previousSlide = abisisCarousel.querySelector('[data-carousel-prev]');
+    const nextSlide = abisisCarousel.querySelector('[data-carousel-next]');
+    const imageLightbox = document.querySelector('[data-image-lightbox]');
+    const lightboxImage = imageLightbox?.querySelector('[data-image-lightbox-content]');
+    const lightboxClose = imageLightbox?.querySelector('[data-image-lightbox-close]');
+    let activeSlide = 0;
+    let carouselTimer;
+    let carouselPaused = false;
+    let lastImageTrigger;
+
+    const showCarouselSlide = (index) => {
+      activeSlide = (index + carouselSlides.length) % carouselSlides.length;
+      carouselSlides.forEach((slide, slideIndex) => {
+        const isActive = slideIndex === activeSlide;
+        slide.classList.toggle('is-active', isActive);
+        slide.setAttribute('aria-hidden', String(!isActive));
+        slide.tabIndex = isActive ? 0 : -1;
+      });
+      carouselDots.forEach((dot, dotIndex) => {
+        const isActive = dotIndex === activeSlide;
+        dot.classList.toggle('is-active', isActive);
+        dot.setAttribute('aria-current', String(isActive));
+      });
+    };
+
+    const stopCarousel = () => window.clearInterval(carouselTimer);
+    const startCarousel = () => {
+      stopCarousel();
+      if (carouselPaused || motionQuery.matches || carouselSlides.length < 2) return;
+      carouselTimer = window.setInterval(() => showCarouselSlide(activeSlide + 1), 6000);
+    };
+
+    previousSlide?.addEventListener('click', () => {
+      showCarouselSlide(activeSlide - 1);
+      startCarousel();
+    });
+    nextSlide?.addEventListener('click', () => {
+      showCarouselSlide(activeSlide + 1);
+      startCarousel();
+    });
+    carouselDots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        showCarouselSlide(Number(dot.dataset.carouselTo));
+        startCarousel();
+      });
+    });
+
+    const openImagePreview = (trigger) => {
+      const previewImage = trigger.querySelector('img');
+      if (!imageLightbox || !lightboxImage || !previewImage) return;
+      lastImageTrigger = trigger;
+      lightboxImage.src = previewImage.currentSrc || previewImage.src;
+      lightboxImage.alt = trigger.getAttribute('aria-label')?.replace('Open larger preview: ', '') || '';
+      carouselPaused = true;
+      stopCarousel();
+      imageLightbox.showModal();
+      lightboxClose?.focus();
+    };
+    carouselSlides.forEach((slide) => {
+      slide.addEventListener('click', () => openImagePreview(slide));
+    });
+    document.querySelectorAll('[data-image-preview-trigger]').forEach((trigger) => {
+      trigger.addEventListener('click', () => openImagePreview(trigger));
+    });
+    lightboxClose?.addEventListener('click', () => imageLightbox?.close());
+    imageLightbox?.addEventListener('click', (event) => {
+      if (event.target === imageLightbox) imageLightbox.close();
+    });
+    imageLightbox?.addEventListener('close', () => {
+      carouselPaused = false;
+      startCarousel();
+      lastImageTrigger?.focus();
+    });
+
+    abisisCarousel.addEventListener('mouseenter', () => {
+      carouselPaused = true;
+      stopCarousel();
+    });
+    abisisCarousel.addEventListener('mouseleave', () => {
+      carouselPaused = false;
+      startCarousel();
+    });
+    abisisCarousel.addEventListener('focusin', () => {
+      carouselPaused = true;
+      stopCarousel();
+    });
+    abisisCarousel.addEventListener('focusout', (event) => {
+      if (abisisCarousel.contains(event.relatedTarget)) return;
+      carouselPaused = false;
+      startCarousel();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopCarousel();
+      else startCarousel();
+    });
+    motionQuery.addEventListener?.('change', startCarousel);
+    startCarousel();
+  }
+
   if (previewToggle && resumePreview) {
     const closePreview = () => {
       resumePreview.close();
